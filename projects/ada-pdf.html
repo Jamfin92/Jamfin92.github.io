@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ada-pdf | James Finnerty</title>
+<meta name="description" content="ada-pdf generates ADA-compliant, tagged, fillable PDF forms that screen readers announce in order, and verifies them.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html">James Finnerty</a>
+    <nav aria-label="Main"><ul class="nav"><li><a href="../index.html">Home</a></li><li><a href="../projects/ada-pdf.html" aria-current="page">ada-pdf</a></li><li><a href="../projects/psq.html">psq</a></li></ul></nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+
+<p class="crumb"><a href="../index.html">&larr; All projects</a></p>
+<h1>ada-pdf</h1>
+<p class="lead">A harness for generating ADA-compliant, tagged, fillable PDF forms whose labels and fields screen readers announce in the correct order &mdash; with a verifier that fails the build if they don't.</p>
+<dl class="facts">
+  <div><dt>Stack</dt><dd>Python 3.12+, WeasyPrint 69.0, pikepdf 10.10.0, pypdf, Jinja2, pytest</dd></div>
+  <div><dt>My role</dt><dd>Solo developer. All 7 commits in the repository are mine (Jul 28 &ndash; Nov 6, 2026).</dd></div>
+  <div><dt>Size</dt><dd>About 1,400 lines of Python including 13 tests</dd></div>
+  <div><dt>Source</dt><dd><a href="https://github.com/Jamfin92/ada-pdf">https://github.com/Jamfin92/ada-pdf</a></dd></div>
+</dl>
+
+<h2>The problem</h2>
+<p>A fillable PDF can look perfect and still be unusable with a screen reader. WeasyPrint 69 produces tagged PDFs with real form fields, but it doesn't set each field's tooltip (<code>/TU</code>, the accessible name a screen reader announces), and it doesn't link the field widgets into the document's structure tree. The result is unlabeled edit fields and a reading order that doesn't match the page (<a href="https://github.com/Kozea/WeasyPrint/issues/2726">WeasyPrint issue #2726</a>).</p>
+<h2>How it works</h2>
+<ul><li><strong>Declarative specs.</strong> A form is a Python <code>FormSpec</code> of sections and fields (label, hint, required, width). It is the single source of truth for the template, the post-processor and the verifier.</li><li><strong>Render.</strong> Jinja2 turns the spec into semantic HTML/CSS; WeasyPrint converts it to a tagged PDF (PDF/UA-1 variant) with AcroForm fields.</li><li><strong>Repair.</strong> A pikepdf post-processor adds a <code>/TU</code> tooltip to every field, links each widget into the structure tree as a <code>/Form</code> element in reading-order position, sets language, title and tab-order metadata, and bakes appearance streams so pre-filled values show in every viewer. Each step is idempotent, so it steps aside when WeasyPrint fixes the bug upstream.</li><li><strong>Verify.</strong> A second pass runs 23 checks and a build exits non-zero if any fail.</li></ul>
+
+<h2>Key features</h2>
+<ul><li>Tagged, fillable forms with accessible names derived from each field's label, hint and required flag.</li><li><strong>Pre-fill from JSON</strong> in two flavors: interactive (real fields with values set, still editable) or <code>--flatten</code> (values as tagged text in label-then-value order, for browser and OS read-aloud tools that ignore form widgets).</li><li><code>verify --dump</code> prints the field/tab-order table and the structure tree.</li><li>Cross-checks the output with an independent parser (pypdf).</li><li>A manual screen-reader checklist (Acrobat, NVDA with Edge, Firefox) in the README for the things automation can't prove.</li></ul>
+
+<h2>Demo: before and after</h2>
+<p>I ran the project from its own source with its bundled fictional example data (&ldquo;Avery Quinn&rdquo;, 555 numbers, example.com). The same <code>user_information</code> form was built two ways: raw WeasyPrint output, and the full pipeline. They look identical on screen. The difference is in the tags.</p>
+<div class="two">
+  <div><h3>Before: raw WeasyPrint, 16 of 23 checks pass</h3><pre tabindex="0" aria-label="Verifier output for the raw build">[PASS] AcroForm field names match spec in order
+[FAIL] every field /TU equals spec tooltip
+[PASS] every field /FT matches spec type
+[FAIL] text-field /DA uses a simple font from /DR
+[FAIL] every text widget has a baked /AP /N
+[FAIL] NeedAppearances off (appearances are baked)
+[PASS] page Annots follow spec order
+[PASS] widget rects non-degenerate and on-page
+[PASS] /Lang set
+[PASS] /MarkInfo Marked true
+[PASS] DisplayDocTitle true
+[PASS] StructTreeRoot present
+[PASS] every page /Tabs /S
+[PASS] XMP dc:title matches — User Information Form
+[PASS] XMP pdfuaid:part == 1
+[PASS] DocInfo /Title matches
+[FAIL] all widgets linked as /Form elements, in reading order — linked=[]
+[PASS] ParentTree back-links resolve to Form elements
+[PASS] headings: H1 then one H2 per section — found [&#x27;/H1&#x27;, &#x27;/H2&#x27;, &#x27;/H2&#x27;, &#x27;/H2&#x27;, &#x27;/H2&#x27;]
+[FAIL] label precedes field in structure order
+[PASS] pypdf cross-check: all fields visible
+[FAIL] pypdf cross-check: tooltips match
+[PASS] all section titles and labels rendered as text
+16/23 checks passed</pre></div>
+  <div><h3>After: full pipeline, 23 of 23 checks pass</h3><pre tabindex="0" aria-label="Verifier output for the finished build">[PASS] AcroForm field names match spec in order
+[PASS] every field /TU equals spec tooltip
+[PASS] every field /FT matches spec type
+[PASS] text-field /DA uses a simple font from /DR
+[PASS] every text widget has a baked /AP /N
+[PASS] NeedAppearances off (appearances are baked)
+[PASS] page Annots follow spec order
+[PASS] widget rects non-degenerate and on-page
+[PASS] /Lang set
+[PASS] /MarkInfo Marked true
+[PASS] DisplayDocTitle true
+[PASS] StructTreeRoot present
+[PASS] every page /Tabs /S
+[PASS] XMP dc:title matches — User Information Form
+[PASS] XMP pdfuaid:part == 1
+[PASS] DocInfo /Title matches
+[PASS] all widgets linked as /Form elements, in reading order
+[PASS] ParentTree back-links resolve to Form elements
+[PASS] headings: H1 then one H2 per section — found [&#x27;/H1&#x27;, &#x27;/H2&#x27;, &#x27;/H2&#x27;, &#x27;/H2&#x27;, &#x27;/H2&#x27;]
+[PASS] label precedes field in structure order
+[PASS] pypdf cross-check: all fields visible
+[PASS] pypdf cross-check: tooltips match
+[PASS] all section titles and labels rendered as text
+23/23 checks passed</pre></div>
+</div>
+<p class="muted">Check descriptions are shortened here to one line each by dropping the list of affected fields (all 19 fields failed the tooltip check before the fix).</p>
+
+<h3>Accessible names and tab order, as announced</h3>
+<div class="scroll" role="region" aria-label="Field table" tabindex="0"><table>
+  <caption>First 10 of 19 fields: tab index and the tooltip a screen reader announces (output of <code>verify --dump</code>)</caption>
+  <thead><tr><th scope="col">Tab</th><th scope="col">Field</th><th scope="col">Accessible name</th></tr></thead>
+  <tbody><tr><td>0</td><td><code>first_name</code></td><td>First name (required)</td></tr><tr><td>1</td><td><code>last_name</code></td><td>Last name (required)</td></tr><tr><td>2</td><td><code>middle_name</code></td><td>Middle name</td></tr><tr><td>3</td><td><code>suffix</code></td><td>Suffix (e.g. Jr., III)</td></tr><tr><td>4</td><td><code>date_of_birth</code></td><td>Date of birth (MM/DD/YYYY) (required)</td></tr><tr><td>5</td><td><code>preferred_name</code></td><td>Preferred name</td></tr><tr><td>6</td><td><code>email</code></td><td>Email address (required)</td></tr><tr><td>7</td><td><code>phone</code></td><td>Phone number (555-555-5555) (required)</td></tr><tr><td>8</td><td><code>ok_voicemail</code></td><td>OK to leave a voicemail</td></tr><tr><td>9</td><td><code>ok_email</code></td><td>OK to contact by email</td></tr></tbody>
+</table></div>
+
+<div class="shots">
+<figure><img src="../assets/img/ada-form-filled-1.png" alt="Page 1 of a generated User Information Form. Three bordered sections, Personal Information, Contact Information and Address, each with bold labels above text fields. Fields are pre-filled with fictional data: Avery Quinn, 04/12/1988, avery.quinn@example.com, 1420 Sycamore Lane, Springfield, IL. The voicemail checkbox is ticked." width="850" height="1100"><figcaption>Interactive build, pre-filled from the example JSON. Fields stay editable and each has an accessible name.</figcaption></figure>
+<figure><img src="../assets/img/ada-form-flat-1.png" alt="Page 1 of the flattened build, which looks the same as the interactive form but values are plain tagged text, so the checkbox reads Yes or No beside its label." width="850" height="1100"><figcaption>Flattened (<code>--flatten</code>) build for read-aloud tools: label, then value, in reading order.</figcaption></figure>
+</div>
+<p>Sample PDFs to try with your own screen reader (fictional data only):</p>
+<ul><li><a href="../assets/samples/user-information-before-raw.pdf">Before: raw WeasyPrint output</a> (PDF, 423 KB)</li><li><a href="../assets/samples/user-information-after-filled.pdf">After: interactive, pre-filled</a> (PDF, 428 KB)</li><li><a href="../assets/samples/user-information-after-flattened.pdf">After: flattened for read-aloud</a> (PDF, 19 KB)</li></ul>
+<h2>Honest limits</h2>
+<ul><li>Checkbox glyphs and text-field appearances use non-embedded standard-14 fonts. That's fine for screen readers and mainstream viewers, but the output is not veraPDF / PDF-UA-certification clean.</li><li>No dropdown fields, and &ldquo;required&rdquo; is conveyed in the label and tooltip text rather than enforced.</li><li>One form spec ships today (<code>user_information</code>, 19 fields). Adding a form means writing one spec file.</li><li>Automated checks cover structure and names. They don't replace testing with real assistive technology, which is why the manual checklist exists.</li></ul>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>&copy; 2026 James Finnerty. Portfolio projects are personal work; none contain employer code or data.</p>
+  </div>
+</footer>
+</body>
+</html>

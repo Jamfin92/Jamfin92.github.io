@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>psq (Ps and Qs) | James Finnerty</title>
+<meta name="description" content="psq reads .NET/EF Core and Node codebases, generates questions, and grades answers deterministically.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header class="site-header">
+  <div class="wrap bar">
+    <a class="brand" href="../index.html">James Finnerty</a>
+    <nav aria-label="Main"><ul class="nav"><li><a href="../index.html">Home</a></li><li><a href="../projects/ada-pdf.html">ada-pdf</a></li><li><a href="../projects/psq.html" aria-current="page">psq</a></li></ul></nav>
+  </div>
+</header>
+<main id="main" class="wrap">
+
+<p class="crumb"><a href="../index.html">&larr; All projects</a></p>
+<h1>psq (Ps and Qs)</h1>
+<p class="lead">Read a codebase, then prove you know it. psq extracts the structure of a .NET/EF Core or Node project, generates questions whose answers it already holds, and grades your answers without calling a model.</p>
+<dl class="facts">
+  <div><dt>Stack</dt><dd>TypeScript (strict), Node 24, pnpm workspaces, Express 5, React 19, Vite, Tailwind CSS v4, shadcn/ui, Electron, zod, SQLite, Vitest, Playwright</dd></div>
+  <div><dt>My role</dt><dd>Solo developer. All 173 commits in the repository are mine (latest Dec 6, 2026).</dd></div>
+  <div><dt>Repository name</dt><dd><code>domain-expert</code>; product name psq</dd></div>
+</dl>
+
+<h2>The problem</h2>
+<p>You can't hold a large codebase in your head by reading it. You find out what you actually know when something asks you and checks the answer. Tools that do this with an AI model have a flaw: a model that both writes and grades a question measures nothing.</p>
+<p>psq's design rule: <strong>every question ships with a grader that needs no model.</strong> An agent may write the prose of a question; it may never decide whether an answer is right.</p>
+
+<h2>Key features</h2>
+<ul><li><strong>Extraction without building.</strong> A hand-written C# lexer and EF Core fluent-API reader parse entities, relations, keys, indexes, routes and client calls directly, so it works on a repository that doesn't compile on the machine. Anything it can't recognize becomes a typed warning, never a guess.</li><li><strong>Node and SQL.</strong> Collects <code>CREATE TABLE</code> literals, runs them in a throwaway SQLite database and lets SQLite say what the schema is; TypeScript is read with the compiler API, not regexes. Relationships nobody declared are inferred, marked <em>inferred</em> and drawn dashed.</li><li><strong>Graded quizzes.</strong> Multiple choice, cloze and SQL questions. SQL answers are graded by running your query beside the reference one against a seeded database and comparing result sets, so any equivalent query passes. Questions reach the browser without their answers.</li><li><strong>A sandboxed SQL grader.</strong> Only a single SELECT or WITH is accepted (an allowlist, not a blacklist); ATTACH, PRAGMA and multi-statement input are refused.</li><li><strong><code>psq selftest</code>.</strong> Proves every question twice: once with its reference answer (must pass) and once with a mutation (must fail), and flags contradictory prompts.</li><li><strong>Drift questions.</strong> Pairs a table with its DTO and asks which column has no matching field.</li><li><strong>Spaced repetition.</strong> FSRS-5 scheduling with Anki TSV and .apkg export.</li><li><strong>Agent access.</strong> A stdio MCP server lets Claude Code or Claude Desktop query the graph with file:line citations. <code>psq explain</code> prints the same cited walkthrough on the command line.</li><li><strong>Deployment guard-rails.</strong> The server refuses to start bound to a non-loopback address without a token; with one set, every /api route returns 401 without a bearer header.</li></ul>
+
+<h2>Architecture</h2>
+<p>One core, one UI, two shells. All logic lives in <code>packages/*</code> (schema, extract, graph, quiz, explain, interpret, srs); the CLI, Express server, React web UI, MCP server and Electron app are thin consumers. Packages export TypeScript sources directly, so there is no build step. Design decisions are written up as five architecture decision records in <code>docs/adr</code>, and the repo carries TLA+ specs with a verification script.</p>
+
+<h2>Demo</h2>
+<p>I ran the web UI from the source on a clean machine against psq's own synthetic test fixtures (a small university schema and a small shop app; no real or private code), and captured these screenshots.</p>
+<div class="shots">
+<figure><img src="../assets/img/psq-overview.png" alt="The psq web app showing an entity graph of five boxes: Advisor and Department at the top, Student and Course in the middle, Enrollment at the bottom, joined by labelled foreign-key arrows. A sidebar offers entity search, a Take a quiz panel with 5, 10 and 20 question buttons, extraction status and coverage." width="1280" height="800"><figcaption>Overview: the extracted entity graph with relation labels, plus quiz, extraction and coverage panels.</figcaption></figure>
+<figure><img src="../assets/img/psq-quiz.png" alt="A quiz question reading: What is the relationship between Student and Enrollment? Four choices; the correct answer, One-to-many (one Student to many Enrollments), is highlighted green with the note Relation Enrollment.StudentId to Student is one-to-many, read from fluent configuration." width="1280" height="800"><figcaption>A graded question. The explanation cites the exact source of the fact.</figcaption></figure>
+<figure><img src="../assets/img/psq-guide.png" alt="The Guide tab: an Executive Brief for a fixture project stating it models 2 entities and 1 relation, with a Hotspots and Coupling box, a What psq cannot see box listing a partial pairing, and 19 deterministic verified notes with source file citations." width="1280" height="800"><figcaption>Guide tab: a brief with an explicit &ldquo;what psq cannot see&rdquo; section and file citations.</figcaption></figure>
+<figure><img src="../assets/img/psq-city3d.png" alt="A 3D view of the same entity graph rendered as grey city-style blocks on a base plate, with thin arrows between blocks." width="1280" height="800"><figcaption>Experimental 3D &ldquo;city&rdquo; view of the same graph.</figcaption></figure>
+</div>
+<h3>Command-line sample</h3>
+<pre tabindex="0" aria-label="Command line output">$ pnpm psq selftest --repo test/fixtures/mini-efcore
+selftest ok &mdash; 51 questions, each answerable with its reference answer and each failable with a mutation
+
+$ pnpm psq graph --repo test/fixtures/mini-efcore
+MiniDbContext  5 entities, 4 relations
+most connected
+  Course          2
+  Enrollment      2
+  Student         2
+  Advisor         1
+  Department      1</pre>
+
+<h2>Verification</h2>
+<p>On a clean checkout (no private projects present), the Vitest suite ran <strong>1,109 tests passing across 87 files, with 58 skipped</strong>. The repo also has an end-to-end suite that drives a real browser; I did not run it for this write-up.</p>
+
+<h2>Status and limits</h2>
+<ul><li>Actively developed. The README tracks milestones: entity graphs, quizzes, server/web/desktop, Node backends and client-call facts are done; route-to-table linking for React clients, agent-written prose and a working-memory export are listed as in progress or planned.</li><li>Reads .NET/EF Core and Node projects whose schema is raw SQL. An ORM-defined TypeScript schema is not read, and psq says so in its warnings.</li><li>It's a personal tool and is built to bind to localhost by default.</li></ul>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p>&copy; 2026 James Finnerty. Portfolio projects are personal work; none contain employer code or data.</p>
+  </div>
+</footer>
+</body>
+</html>
